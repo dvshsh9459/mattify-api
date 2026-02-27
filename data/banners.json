@@ -1,0 +1,30 @@
+[
+  {
+    "id": 1,
+    "title": "Sleep Sale - Up to 60% OFF",
+    "subtitle": "Premium Mattresses & Bedding",
+    "bg": "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
+    "image": "https://res.cloudinary.com/die3r33sy/image/upload/v1772089113/products/Banners/product_7.webp"
+  },
+  {
+    "id": 2,
+    "title": "Luxury Bedding Collection",
+    "subtitle": "Egyptian Cotton & Silk Sheets",
+    "bg": "linear-gradient(135deg, #f093fb 0%, #f5576c 100%)",
+    "image": "https://res.cloudinary.com/die3r33sy/image/upload/v1772088180/products/Banners/product_4.jpg"
+  },
+  {
+    "id": 3,
+    "title": "Comfort Redefined",
+    "subtitle": "Memory Foam & Orthopedic Pillows",
+    "bg": "linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)",
+    "image": "https://res.cloudinary.com/die3r33sy/image/upload/v1772089484/products/Banners/product_5.jpg"
+  },
+  {
+    "id": 4,
+    "title": "Winter Collection",
+    "subtitle": "Warm Comforters & Blankets",
+    "bg": "linear-gradient(135deg, #fa709a 0%, #fee140 100%)",
+    "image": "https://res.cloudinary.com/die3r33sy/image/upload/v1772089322/products/Banners/product_6.webp "
+  }
+]
