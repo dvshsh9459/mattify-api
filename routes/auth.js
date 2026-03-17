@@ -1,67 +1,80 @@
 const express = require('express')
+const crypto = require('crypto')
 const router = express.Router()
 
-// Simple in-memory store for demo OTPs and users
-const otps = {} // mobile -> { code, expires }
-const users = {} // mobile -> { id, mobile }
+const DEMO_TOKEN_TTL_MS = 1000 * 60 * 60 * 24
+const demoSessions = new Map()
 
-// POST /api/auth/send-code { mobile }
-// Sends (generates) a 4-digit code and stores it in memory for demo
-router.post('/send-code', (req, res) => {
-  const { mobile } = req.body
-  if (!mobile) return res.status(400).json({ error: 'Mobile required' })
-  const code = Math.floor(1000 + Math.random() * 9000).toString()
-  const expires = Date.now() + (5 * 60 * 1000) // 5 minutes
-  otps[mobile] = { code, expires }
-  console.log(`Demo OTP for ${mobile}: ${code}`)
-  return res.json({ success: true, message: 'Code sent (demo)', mobile })
-})
-
-// POST /api/auth/verify { mobile, code }
-// Verifies the code and returns a demo token and user object
-router.post('/verify', (req, res) => {
-  const { mobile, code } = req.body
-  if (!mobile || !code) return res.status(400).json({ error: 'Mobile and code required' })
-  const record = otps[mobile]
-  if (!record) return res.status(400).json({ error: 'No code requested for this mobile' })
-  if (Date.now() > record.expires) return res.status(400).json({ error: 'Code expired' })
-  if (record.code !== code) return res.status(400).json({ error: 'Invalid code' })
-
-  // create or fetch user
-  if (!users[mobile]) users[mobile] = { id: Object.keys(users).length + 1, mobile }
-  const user = users[mobile]
-
-  // simple demo token (not real JWT)
-  const token = Buffer.from(`${user.id}:${user.mobile}:${Date.now()}`).toString('base64')
-
-  // clear otp
-  delete otps[mobile]
-
-  res.json({ success: true, token, user })
-})
-
-// POST /api/auth/logout
-router.post('/logout', (req, res) => {
-  // Demo: there's no real session store; client can just remove token
-  return res.json({ success: true })
-})
-
-// GET /api/auth/me
-router.get('/me', (req, res) => {
+const extractBearer = (req) => {
   const auth = req.headers.authorization || ''
-  const token = auth.startsWith('Bearer ') ? auth.slice(7) : auth
-  if (!token) return res.status(401).json({ error: 'Not authenticated' })
-  try {
-    const decoded = Buffer.from(token, 'base64').toString('utf8')
-    const parts = decoded.split(':')
-    const userId = parts[0]
-    const mobile = parts[1]
-    const user = users[mobile]
-    if (!user) return res.status(401).json({ error: 'Invalid token' })
-    return res.json({ user })
-  } catch (e) {
-    return res.status(400).json({ error: 'Invalid token format' })
+  if (!auth) return ''
+  return auth.startsWith('Bearer ') ? auth.slice(7) : auth
+}
+
+const normalizeMobile = (value) => String(value ?? '').trim()
+
+const createToken = () => `demo_${crypto.randomBytes(24).toString('hex')}`
+
+const buildDemoUser = (mobile) => {
+  const digits = String(mobile || '').replace(/\D/g, '')
+  const suffix = digits.slice(-4) || '0000'
+  return {
+    name: 'Demo User',
+    email: `demo${suffix}@mattify.local`,
+    contactNo: mobile,
+    mobile,
   }
+}
+
+const getSession = (token) => {
+  const session = demoSessions.get(token)
+  if (!session) return null
+  if (Date.now() - session.createdAt > DEMO_TOKEN_TTL_MS) {
+    demoSessions.delete(token)
+    return null
+  }
+  return session
+}
+
+// Demo auth: accepts any mobile number and logs in successfully.
+// POST /api/auth/demo/login { mobile, code }
+router.post('/demo/login', (req, res) => {
+  const mobile = normalizeMobile(req.body.mobile || req.body.phone || req.body.number)
+  const code = normalizeMobile(req.body.code)
+  if (!mobile) return res.status(400).json({ error: 'mobile required' })
+  if (!code) return res.status(400).json({ error: 'code required' })
+
+  const user = buildDemoUser(mobile)
+  const token = createToken()
+  demoSessions.set(token, { mobile, user, createdAt: Date.now() })
+
+  return res.json({
+    success: true,
+    token,
+    user,
+  })
+})
+
+// GET /api/auth/demo/me
+// Authorization: Bearer <demo token>
+router.get('/demo/me', (req, res) => {
+  const token = extractBearer(req)
+  if (!token) return res.status(401).json({ error: 'Not authenticated' })
+
+  const session = getSession(token)
+  if (!session) return res.status(401).json({ error: 'Invalid or expired token' })
+
+  return res.json({ user: session.user || buildDemoUser(session.mobile) })
+})
+
+// POST /api/auth/demo/logout
+// Authorization: Bearer <demo token>
+router.post('/demo/logout', (req, res) => {
+  const token = extractBearer(req)
+  if (!token) return res.status(401).json({ error: 'Not authenticated' })
+
+  demoSessions.delete(token)
+  return res.json({ success: true })
 })
 
 module.exports = router

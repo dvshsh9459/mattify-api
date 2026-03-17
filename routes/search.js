@@ -1,12 +1,22 @@
 const express = require('express')
 const router = express.Router()
-const ds = require('../utils/dataStore')
+const Product = require('../models/Product')
 
-router.get('/', (req, res) => {
+router.get('/', async (req, res) => {
   const { q } = req.query
   if (!q) return res.json([])
-  const results = ds.products.filter(p => p.name.toLowerCase().includes(q.toLowerCase()) || p.category.toLowerCase().includes(q.toLowerCase()))
-  res.json(results)
+
+  try {
+    const results = await Product.find({
+      $or: [
+        { name: { $regex: q, $options: 'i' } },
+        { category: { $regex: q, $options: 'i' } }
+      ]
+    }).select('-_id').lean()
+    return res.json(results)
+  } catch (error) {
+    return res.status(500).json({ error: 'Search failed', details: error.message })
+  }
 })
 
 module.exports = router

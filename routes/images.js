@@ -6,6 +6,7 @@ const {
   configureCloudinary,
   isCloudinaryUrl
 } = require('../utils/cloudinary')
+const Product = require('../models/Product')
 
 const ensureCloudinary = (res) => {
   const configured = configureCloudinary()
@@ -149,7 +150,8 @@ router.post('/seed-demo', async (req, res) => {
       return { ...banner, image: result.secure_url }
     }))
 
-    const nextProducts = await Promise.all(ds.products.map(async (product) => {
+    const mongoProducts = await Product.find().lean()
+    const nextProducts = await Promise.all(mongoProducts.map(async (product) => {
       if (isCloudinaryUrl(product.image) && !overwrite) return product
       const result = await uploadRemoteImage(product.image, {
         folder: 'mattify/products',
@@ -157,13 +159,23 @@ router.post('/seed-demo', async (req, res) => {
         overwrite: toBoolean(overwrite)
       })
       productUploads += 1
-      return { ...product, image: result.secure_url }
+      return {
+        ...product,
+        image: result.secure_url,
+        images: Array.isArray(product.images) && product.images.length
+          ? [result.secure_url, ...product.images.filter((url) => url !== result.secure_url)]
+          : [result.secure_url]
+      }
     }))
 
     ds.banners = nextBanners
-    ds.products = nextProducts
     ds.saveJSON('banners.json', nextBanners)
-    ds.saveJSON('products.json', nextProducts)
+    await Promise.all(nextProducts.map((product) => (
+      Product.updateOne(
+        { id: product.id },
+        { $set: { image: product.image, images: product.images } }
+      )
+    )))
 
     return res.json({
       message: 'Demo images synced to Cloudinary',
